@@ -1,357 +1,217 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <title>Don't Trust The Floor — Cheeky Troll Platformer</title>
-  <link rel="manifest" href="/manifest.json">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Don't Trust The Floor — Neuroevolution AI Lab</title>
   <style>
-    * { box-sizing:border-box; user-select:none; -webkit-user-select:none; }
-    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif; background:#111827; color:#f9fafb; display:flex; flex-direction:column; align-items:center; min-height:100vh; }
-    .top { width:100%; max-width:760px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
-    .top a { color:#9ca3af; text-decoration:none; font-size:13px; font-weight:600; }
-    .quip { width:100%; max-width:740px; margin:4px 16px 10px; padding:10px 16px; border-radius:12px; background:#1f2937; border:1px solid #374151; font-size:14.5px; font-weight:700; color:#fde047; text-align:center; min-height:44px; display:flex; align-items:center; justify-content:center; }
-    canvas { background:#fef3c7; border-radius:14px; border:3px solid #374151; max-width:96vw; height:auto; box-shadow:0 16px 40px rgba(0,0,0,.45); }
-    .touch { display:flex; justify-content:space-between; width:100%; max-width:740px; padding:12px 16px; gap:12px; }
-    .tbtn { flex:1; padding:14px; border-radius:12px; border:1px solid #4b5563; background:#1f2937; color:#fff; font-size:16px; font-weight:800; touch-action:manipulation; }
-    .tbtn:active { background:#374151; }
-    #fakeWin { position:fixed; padding:14px 22px; background:#10b981; color:#fff; border:none; border-radius:12px; font-weight:800; font-size:15px; cursor:pointer; display:none; box-shadow:0 10px 25px rgba(0,0,0,.4); z-index:99; }
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", "Inter", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 36px 20px 64px; }
+    header {
+      text-align: center;
+      padding: 32px 20px;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 28px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--green);
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 10px; font-size: clamp(24px, 4vw, 36px); }
+    header p { color: var(--muted); max-width: 680px; margin: 0 auto 22px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14.5px;
+      transition: transform .15s, opacity .15s;
+    }
+    .btn:hover { transform: translateY(-2px); opacity: .94; }
+    .btn-primary { background: var(--green); color: #052e16; }
+    .btn-amber { background: var(--amber); color: #111827; }
+    .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card h2 { margin-top: 0; font-size: 18px; color: #facc15; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; color: var(--green); }
+    .card p, .card li { color: #cbd5e1; font-size: 14.5px; }
+    code, pre {
+      font-family: Consolas, "Courier New", monospace;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    code { padding: 2px 6px; font-size: 13px; color: #fde047; }
+    pre { padding: 14px; overflow-x: auto; font-size: 13.5px; color: #e2e8f0; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 700; }
+    td.num, th.num { text-align: right; }
+    .win { color: var(--green); font-weight: 700; }
+    .chart-box { text-align: center; margin-top: 16px; }
+    footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 32px; }
   </style>
 </head>
 <body>
-  <header class="top">
-    <a href="/">← FocusPlay</a>
-    <div style="font-weight:800;">😈 Don't Trust The Floor · <span id="lvlTxt">Level 1/5</span></div>
-    <div style="font-size:13px;color:#f87171;font-weight:700;">💀 Deaths: <span id="deathTxt">0</span></div>
-  </header>
+  <div class="wrap">
+    <header>
+      <div class="badge">uv + Python 3.11 · Neuroevolution Lab</div>
+      <h1>😈 Don't Trust The Floor — Neuroevolution AI</h1>
+      <p>將反直覺惡搞平台遊戲改寫為 Python 神經演化實驗室：不靠梯度下降與規則腳本，讓 60 個神經網路透過天擇自己學會閃避陷阱、追逐逃跑終點與穿牆繞道。</p>
+      <div class="btns">
+        <a class="btn btn-primary" href="play.html">🎮 試玩網頁版遊戲 (Play)</a>
+        <a class="btn btn-amber" href="Neuroevolution_Dont_Trust_The_Floor_Paper.pdf">📄 閱讀課程小論文 (PDF)</a>
+        <a class="btn btn-ghost" href="https://github.com/pompom119-code/dont-trust-the-floor-neuroevolution">💻 GitHub Repository</a>
+      </div>
+    </header>
 
-  <div class="quip" id="quipBox">Level 1: Just walk to the green flag. Totally normal. Nothing weird here.</div>
-  <canvas id="c" width="720" height="380"></canvas>
+    <div class="grid">
+      <div class="card">
+        <h3>👁️ 46 維 AI 感測視野</h3>
+        <p>以角色為中心建立 <code>8 × 5</code> 局部視野網格（<code>+1</code> 實心平台、<code>-1</code> 尖刺/深淵/天花板、<code>+0.5</code> 終點），加上地面狀態、速度與目標距離共 46 個輸入。</p>
+      </div>
+      <div class="card">
+        <h3>🧠 可演化拓撲網路</h3>
+        <p>採用 <code>46 → 16 → 8 → 3</code> 前饋神經網路（<code>LEFT / RIGHT / JUMP</code>），每個權重皆搭配二元連線遮罩，同時演化權重與網路拓撲。</p>
+      </div>
+      <div class="card">
+        <h3>🧬 達爾文天擇演化</h3>
+        <p>每代 60 個個體平行評估，結合 <code>8%</code> 菁英保留、錦標賽選擇、均勻交配、高斯突變與停滯自適應突變率，支援即時 Pygame 視覺化與無頭快速訓練。</p>
+      </div>
+    </div>
 
-  <div class="touch">
-    <button class="tbtn" id="bLeft">◀ Left</button>
-    <button class="tbtn" id="bRight">Right ▶</button>
-    <button class="tbtn" id="bJump" style="background:#f59e0b;color:#111827;border-color:#f59e0b;">▲ Jump</button>
-    <button class="tbtn" id="bReset" style="max-width:90px;">↻</button>
+    <section class="card">
+      <h2>📊 20 代演化實驗結果（Population = 60）</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>關卡</th>
+            <th class="num">第 1 代通關</th>
+            <th class="num">第 20 代通關</th>
+            <th class="num">最高通關率</th>
+            <th class="num">第 20 代平均適應度</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Level 1: The Trustworthy Floor</td>
+            <td class="num">7 / 60</td>
+            <td class="num">37 / 60</td>
+            <td class="num win">61.7%</td>
+            <td class="num">1296.3</td>
+          </tr>
+          <tr>
+            <td>Level 2: Peek-a-Boo Spikes</td>
+            <td class="num">1 / 60</td>
+            <td class="num">7 / 60</td>
+            <td class="num win">11.7%</td>
+            <td class="num">465.2</td>
+          </tr>
+          <tr>
+            <td>Level 3: Swapped Controls</td>
+            <td class="num">0 / 60</td>
+            <td class="num">0 / 60</td>
+            <td class="num">0.0%</td>
+            <td class="num">147.9</td>
+          </tr>
+          <tr>
+            <td>Level 4: Think Backwards</td>
+            <td class="num">17 / 60</td>
+            <td class="num">38 / 60</td>
+            <td class="num win">65.0% (Gen 12)</td>
+            <td class="num">1425.8</td>
+          </tr>
+          <tr>
+            <td>Level 5: Final Boss</td>
+            <td class="num">0 / 60</td>
+            <td class="num">0 / 60</td>
+            <td class="num">0.0%</td>
+            <td class="num">242.2</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="chart-box">
+        <svg width="100%" style="max-width:680px;background:#0f172a;border:1px solid #334155;border-radius:10px;" viewBox="0 0 640 220" xmlns="http://www.w3.org/2000/svg">
+          <line x1="55" y1="20" x2="55" y2="180" stroke="#475569" stroke-width="1"/>
+          <line x1="55" y1="180" x2="615" y2="180" stroke="#475569" stroke-width="1"/>
+          <line x1="55" y1="140" x2="615" y2="140" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <line x1="55" y1="100" x2="615" y2="100" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <line x1="55" y1="60" x2="615" y2="60" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <line x1="55" y1="20" x2="615" y2="20" stroke="#1e293b" stroke-dasharray="3,3"/>
+          <text x="48" y="184" font-size="10" text-anchor="end" fill="#94a3b8">0</text>
+          <text x="48" y="144" font-size="10" text-anchor="end" fill="#94a3b8">400</text>
+          <text x="48" y="104" font-size="10" text-anchor="end" fill="#94a3b8">800</text>
+          <text x="48" y="64" font-size="10" text-anchor="end" fill="#94a3b8">1200</text>
+          <text x="48" y="24" font-size="10" text-anchor="end" fill="#94a3b8">1600</text>
+          <text x="65" y="196" font-size="10" text-anchor="middle" fill="#94a3b8">Gen 1</text>
+          <text x="180" y="196" font-size="10" text-anchor="middle" fill="#94a3b8">Gen 5</text>
+          <text x="323" y="196" font-size="10" text-anchor="middle" fill="#94a3b8">Gen 10</text>
+          <text x="466" y="196" font-size="10" text-anchor="middle" fill="#94a3b8">Gen 15</text>
+          <text x="608" y="196" font-size="10" text-anchor="middle" fill="#94a3b8">Gen 20</text>
+          <polyline fill="none" stroke="#10b981" stroke-width="2.4" points="65,146.9 93.6,107.0 122.2,118.2 150.8,112.9 179.4,116.3 208.0,125.1 236.6,113.3 265.2,100.1 293.8,84.7 322.4,70.1 351.0,50.9 379.6,70.0 408.2,85.5 436.8,78.6 465.4,84.8 494.0,84.1 522.6,73.5 551.2,75.5 579.8,68.0 608.4,50.4"/>
+          <polyline fill="none" stroke="#3b82f6" stroke-width="2.4" points="65,108.6 93.6,104.4 122.2,67.7 150.8,68.7 179.4,63.0 208.0,53.4 236.6,64.4 265.2,45.9 293.8,58.3 322.4,44.4 351.0,49.5 379.6,40.3 408.2,51.3 436.8,41.5 465.4,60.5 494.0,55.6 522.6,47.9 551.2,68.3 579.8,51.3 608.4,37.4"/>
+          <polyline fill="none" stroke="#f59e0b" stroke-width="2" points="65,164.9 93.6,155.6 122.2,153.3 150.8,150.2 179.4,150.6 208.0,141.3 236.6,144.9 265.2,134.3 293.8,135.5 322.4,129.4 351.0,133.0 379.6,137.1 408.2,135.5 436.8,138.8 465.4,136.3 494.0,127.6 522.6,130.2 551.2,134.0 579.8,140.0 608.4,133.5"/>
+          <polyline fill="none" stroke="#a855f7" stroke-width="1.8" points="65,167.6 93.6,162.4 122.2,159.9 150.8,158.3 179.4,157.7 208.0,158.5 236.6,162.2 265.2,152.5 293.8,152.8 322.4,156.2 351.0,155.8 379.6,153.4 408.2,156.0 436.8,157.0 465.4,154.7 494.0,157.1 522.6,157.1 551.2,155.9 579.8,158.7 608.4,155.8"/>
+          <polyline fill="none" stroke="#ef4444" stroke-width="1.8" points="65,169.6 93.6,168.2 122.2,167.9 150.8,164.7 179.4,165.6 208.0,165.5 236.6,165.2 265.2,164.8 293.8,164.4 322.4,163.6 351.0,166.3 379.6,166.3 408.2,164.5 436.8,163.6 465.4,165.6 494.0,163.8 522.6,163.9 551.2,165.6 579.8,164.6 608.4,165.2"/>
+          <line x1="75" y1="22" x2="90" y2="22" stroke="#10b981" stroke-width="2.5"/><text x="94" y="26" font-size="10" fill="#e2e8f0">L1</text>
+          <line x1="120" y1="22" x2="135" y2="22" stroke="#f59e0b" stroke-width="2.5"/><text x="139" y="26" font-size="10" fill="#e2e8f0">L2</text>
+          <line x1="165" y1="22" x2="180" y2="22" stroke="#ef4444" stroke-width="2.5"/><text x="184" y="26" font-size="10" fill="#e2e8f0">L3</text>
+          <line x1="210" y1="22" x2="225" y2="22" stroke="#3b82f6" stroke-width="2.5"/><text x="229" y="26" font-size="10" fill="#e2e8f0">L4</text>
+          <line x1="255" y1="22" x2="270" y2="22" stroke="#a855f7" stroke-width="2.5"/><text x="274" y="26" font-size="10" fill="#e2e8f0">L5</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>🚀 本地啟動指令（uv + Python）</h2>
+      <pre>git clone https://github.com/pompom119-code/dont-trust-the-floor-neuroevolution.git
+cd dont-trust-the-floor-neuroevolution
+uv sync
+uv run main.py</pre>
+    </section>
+
+    <footer>
+      Built with uv, Python, NumPy, Pygame &amp; HTML5 Canvas · MIT License
+    </footer>
   </div>
-  <button id="fakeWin">🎉 YOU WIN! Click for Level 6 →</button>
-
-  <script>
-  (() => {
-    const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-    const quipBox = document.getElementById('quipBox');
-    const lvlTxt = document.getElementById('lvlTxt');
-    const deathTxt = document.getElementById('deathTxt');
-    const fakeWin = document.getElementById('fakeWin');
-
-    const QUIPS = [
-      "Oh, you thought THAT floor was real? Cute.",
-      "Gravity sends its warmest regards.",
-      "Trust issues unlocked (+1).",
-      "So close! And yet so hilariously dead.",
-      "Have you tried NOT falling into obvious traps?",
-      "Skill issue? No, definitely the floor's fault.",
-    ];
-
-    let actx = null;
-    function sfx(freq, dur = 0.12, type = 'square', slide = 0) {
-      try {
-        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-        const o = actx.createOscillator(), g = actx.createGain();
-        o.type = type; o.frequency.setValueAtTime(freq, actx.currentTime);
-        if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), actx.currentTime + dur);
-        g.gain.setValueAtTime(0.08, actx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
-        o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
-      } catch (_) {}
-    }
-
-    let level = 0, deaths = 0, shake = 0, particles = [], fakeDodges = 0;
-    const keys = { l: false, r: false, j: false };
-    let player, platforms, spikes, goal, ceilingY, inverted, flagMoved;
-
-    function loadLevel(idx) {
-      level = idx;
-      lvlTxt.textContent = `Level ${idx + 1}/5`;
-      fakeWin.style.display = 'none';
-      fakeDodges = 0;
-      inverted = false;
-      flagMoved = false;
-      ceilingY = -40;
-      player = { x: 46, y: 260, vx: 0, vy: 0, w: 24, h: 24, onGround: false, coyote: 0 };
-      spikes = [];
-
-      if (idx === 0) {
-        quipBox.textContent = "Level 1: Just walk to the green flag. Totally normal. Promise.";
-        platforms = [
-          { x: 0, y: 310, w: 240, h: 70 },
-          { x: 240, y: 310, w: 120, h: 70, trapDrop: true, dropped: false }, // drops when stepped near!
-          { x: 360, y: 310, w: 360, h: 70 },
-        ];
-        goal = { x: 520, y: 274, w: 26, h: 36, runAway: true }; // runs to 665 when you get close!
-      } else if (idx === 1) {
-        quipBox.textContent = "Level 2: Jump the gap. Definitely do NOT expect spikes to pop out.";
-        platforms = [
-          { x: 0, y: 310, w: 190, h: 70 },
-          { x: 250, y: 280, w: 140, h: 24 },
-          { x: 460, y: 310, w: 260, h: 70 },
-        ];
-        spikes = [
-          { x: 300, y: 280, w: 38, h: 16, hidden: true, triggerX: 255 }, // pops up mid-platform!
-          { x: 540, y: 310, w: 42, h: 16, hidden: true, triggerX: 500 },
-        ];
-        goal = { x: 650, y: 274, w: 26, h: 36 };
-      } else if (idx === 2) {
-        quipBox.textContent = "Level 3: Easy bridge! (Wait… why does Left feel weird?)";
-        platforms = [
-          { x: 0, y: 310, w: 210, h: 70 },
-          { x: 260, y: 285, w: 170, h: 24 },
-          { x: 490, y: 310, w: 230, h: 70 },
-        ];
-        spikes = [{ x: 330, y: 269, w: 28, h: 16, hidden: false }];
-        goal = { x: 650, y: 274, w: 26, h: 36 };
-      } else if (idx === 3) {
-        quipBox.textContent = "Level 4: The ceiling is falling AND the door is blocked. Think backwards.";
-        ceilingY = 0;
-        platforms = [
-          { x: 0, y: 310, w: 720, h: 70 },
-          { x: 580, y: 180, w: 26, h: 130 }, // solid wall blocking direct path!
-        ];
-        goal = { x: 645, y: 274, w: 26, h: 36 }; // walk OFF LEFT edge to wrap to right!
-      } else {
-        quipBox.textContent = "Level 5: The Final Boss. One tiny jump to victory.";
-        platforms = [
-          { x: 0, y: 310, w: 220, h: 70 },
-          { x: 290, y: 290, w: 120, h: 24, trapDrop: true, dropped: false },
-          { x: 480, y: 310, w: 240, h: 70 },
-        ];
-        goal = { x: 640, y: 274, w: 26, h: 36, fakeWinTrigger: true };
-      }
-    }
-
-    function burst(x, y, color, count = 18) {
-      for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 5;
-        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, life: 30, color });
-      }
-    }
-
-    function die(msg) {
-      deaths++;
-      deathTxt.textContent = String(deaths);
-      shake = 12;
-      sfx(180, 0.25, 'sawtooth', -120);
-      burst(player.x + 12, player.y + 12, '#ef4444', 22);
-      quipBox.textContent = msg || QUIPS[deaths % QUIPS.length];
-      loadLevel(level);
-    }
-
-    function rectHit(a, b) {
-      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-    }
-
-    function update() {
-      // Level 3 sneaky control inversion past x > 220
-      if (level === 2 && player.x > 215 && !inverted) {
-        inverted = true;
-        quipBox.textContent = "😈 SURPRISE! Left & Right are now SWAPPED. Good luck!";
-        sfx(320, 0.16, 'triangle', 200);
-      }
-
-      const goL = inverted ? keys.r : keys.l;
-      const goR = inverted ? keys.l : keys.r;
-      if (goL) player.vx = -4.2;
-      else if (goR) player.vx = 4.2;
-      else player.vx *= 0.72;
-
-      if (player.onGround) player.coyote = 6;
-      else if (player.coyote > 0) player.coyote--;
-
-      if (keys.j && player.coyote > 0) {
-        player.vy = -9.6;
-        player.onGround = false;
-        player.coyote = 0;
-        sfx(420, 0.1, 'square', 180);
-      }
-
-      player.vy = Math.min(12, player.vy + 0.52);
-      player.x += player.vx;
-
-      // Level 4 secret wrap-around!
-      if (level === 3 && player.x < -18) {
-        player.x = cv.width - 30;
-        quipBox.textContent = "🧠 Big brain! You actually walked off the screen!";
-        sfx(680, 0.15, 'sine', 240);
-      } else {
-        player.x = Math.max(0, Math.min(cv.width - player.w, player.x));
-      }
-
-      // Horizontal wall collisions
-      for (const p of platforms) {
-        if (p.dropped) continue;
-        if (rectHit(player, p)) {
-          if (player.vx > 0) player.x = p.x - player.w;
-          else if (player.vx < 0) player.x = p.x + p.w;
-        }
-      }
-
-      player.y += player.vy;
-      player.onGround = false;
-      for (const p of platforms) {
-        if (p.trapDrop && !p.dropped && player.x + player.w > p.x + 26 && player.x < p.x + p.w) {
-          p.dropped = true;
-          sfx(150, 0.2, 'sawtooth', -80);
-          quipBox.textContent = "😈 Oops! Forgot to bolt that floor down!";
-        }
-        if (p.dropped) continue;
-        if (rectHit(player, p)) {
-          if (player.vy > 0) { player.y = p.y - player.h; player.vy = 0; player.onGround = true; }
-          else if (player.vy < 0) { player.y = p.y + p.h; player.vy = 0; }
-        }
-      }
-
-      // Level 1 runaway flag
-      if (goal.runAway && !flagMoved && player.x > 470) {
-        flagMoved = true;
-        goal.x = 668;
-        sfx(560, 0.15, 'triangle', 320);
-        quipBox.textContent = "🏃‍♂️ Nope! The flag has legs. Catch it!";
-      }
-
-      // Level 4 falling ceiling
-      if (level === 3) {
-        ceilingY += 0.36;
-        if (player.y < ceilingY + 24) return die("🥞 Flat as a pancake! Hint: try walking LEFT off the screen.");
-      }
-
-      // Spikes trigger & collision
-      for (const s of spikes) {
-        if (s.hidden && player.x + player.w > s.triggerX) {
-          s.hidden = false; s.y -= 16; sfx(260, 0.12, 'sawtooth', 120);
-          quipBox.textContent = "😈 Peek-a-boo spikes!";
-        }
-        if (!s.hidden && rectHit(player, s)) return die();
-      }
-
-      if (player.y > cv.height + 20) return die();
-
-      // Goal reached
-      if (rectHit(player, goal)) {
-        sfx(580, 0.2, 'sine', 340);
-        burst(goal.x + 12, goal.y + 12, '#10b981', 26);
-        if (goal.fakeWinTrigger) {
-          quipBox.textContent = "🎉 You beat all 5 levels! Click the green button to claim your trophy!";
-          fakeWin.style.display = 'block';
-          fakeWin.style.left = '50%'; fakeWin.style.top = '50%';
-          fakeWin.style.transform = 'translate(-50%,-50%)';
-          player.x = 46;
-        } else {
-          loadLevel(level + 1);
-        }
-      }
-
-      particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.2; pt.life--; });
-      particles = particles.filter(pt => pt.life > 0);
-      if (shake > 0) shake *= 0.82;
-    }
-
-    fakeWin.onmouseenter = fakeWin.onclick = () => {
-      if (fakeDodges < 3) {
-        fakeDodges++;
-        fakeWin.style.left = (20 + Math.random() * 60) + '%';
-        fakeWin.style.top = (25 + Math.random() * 50) + '%';
-        quipBox.textContent = ["😈 Too slow!", "😈 Almost had it!", "😈 Okay fine, one last click!"][fakeDodges - 1];
-        sfx(700, 0.08, 'square', 200);
-      } else {
-        fakeWin.style.display = 'none';
-        quipBox.textContent = `🏆 TRUE VICTORY! You survived all 5 troll levels in ${deaths} deaths! Restarting from Level 1...`;
-        setTimeout(() => loadLevel(0), 2600);
-      }
-    };
-
-    function draw() {
-      ctx.save();
-      if (shake > 0.5) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-      ctx.clearRect(0, 0, cv.width, cv.height);
-
-      // Platforms
-      for (const p of platforms) {
-        if (p.dropped) continue;
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(p.x, p.y, p.w, 6);
-      }
-
-      // Falling ceiling
-      if (level === 3) {
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(0, 0, cv.width, ceilingY + 24);
-      }
-
-      // Spikes
-      for (const s of spikes) {
-        if (s.hidden) continue;
-        ctx.fillStyle = '#dc2626';
-        const cnt = Math.max(1, Math.floor(s.w / 14));
-        const sw = s.w / cnt;
-        for (let i = 0; i < cnt; i++) {
-          ctx.beginPath();
-          ctx.moveTo(s.x + i * sw, s.y + s.h);
-          ctx.lineTo(s.x + i * sw + sw / 2, s.y);
-          ctx.lineTo(s.x + (i + 1) * sw, s.y + s.h);
-          ctx.fill();
-        }
-      }
-
-      // Goal Flag
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(goal.x + 2, goal.y, 4, goal.h);
-      ctx.fillStyle = '#10b981';
-      ctx.beginPath();
-      ctx.moveTo(goal.x + 6, goal.y);
-      ctx.lineTo(goal.x + 28, goal.y + 10);
-      ctx.lineTo(goal.x + 6, goal.y + 20);
-      ctx.fill();
-
-      // Player (cute cheeky square with eyes)
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(player.x, player.y, player.w, player.h);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(player.x + 5, player.y + 6, 4, 5);
-      ctx.fillRect(player.x + 15, player.y + 6, 4, 5);
-
-      // Particles
-      for (const pt of particles) {
-        ctx.fillStyle = pt.color;
-        ctx.fillRect(pt.x, pt.y, 5, 5);
-      }
-      ctx.restore();
-    }
-
-    window.addEventListener('keydown', e => {
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = true;
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = true;
-      if (e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyW') { keys.j = true; e.preventDefault(); }
-      if (e.code === 'KeyR') loadLevel(level);
-    });
-    window.addEventListener('keyup', e => {
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = false;
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = false;
-      if (e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyW') keys.j = false;
-    });
-
-    const bindTouch = (id, key) => {
-      const el = document.getElementById(id);
-      el.onpointerdown = (e) => { e.preventDefault(); keys[key] = true; };
-      el.onpointerup = el.onpointerleave = () => { keys[key] = false; };
-    };
-    bindTouch('bLeft', 'l'); bindTouch('bRight', 'r'); bindTouch('bJump', 'j');
-    document.getElementById('bReset').onclick = () => loadLevel(level);
-
-    loadLevel(0);
-    (function loop() { update(); draw(); requestAnimationFrame(loop); })();
-  })();
-  </script>
 </body>
 </html>

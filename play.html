@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>Don't Trust The Floor — Cheeky Troll Platformer</title>
+  <link rel="manifest" href="/manifest.json">
+  <style>
+    * { box-sizing:border-box; user-select:none; -webkit-user-select:none; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif; background:#111827; color:#f9fafb; display:flex; flex-direction:column; align-items:center; min-height:100vh; }
+    .top { width:100%; max-width:760px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .top a { color:#9ca3af; text-decoration:none; font-size:13px; font-weight:600; }
+    .quip { width:100%; max-width:740px; margin:4px 16px 10px; padding:10px 16px; border-radius:12px; background:#1f2937; border:1px solid #374151; font-size:14.5px; font-weight:700; color:#fde047; text-align:center; min-height:44px; display:flex; align-items:center; justify-content:center; }
+    canvas { background:#fef3c7; border-radius:14px; border:3px solid #374151; max-width:96vw; height:auto; box-shadow:0 16px 40px rgba(0,0,0,.45); }
+    .touch { display:flex; justify-content:space-between; width:100%; max-width:740px; padding:12px 16px; gap:12px; }
+    .tbtn { flex:1; padding:14px; border-radius:12px; border:1px solid #4b5563; background:#1f2937; color:#fff; font-size:16px; font-weight:800; touch-action:manipulation; }
+    .tbtn:active { background:#374151; }
+    #fakeWin { position:fixed; padding:14px 22px; background:#10b981; color:#fff; border:none; border-radius:12px; font-weight:800; font-size:15px; cursor:pointer; display:none; box-shadow:0 10px 25px rgba(0,0,0,.4); z-index:99; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a href="/">← FocusPlay</a>
+    <div style="font-weight:800;">😈 Don't Trust The Floor · <span id="lvlTxt">Level 1/5</span></div>
+    <div style="font-size:13px;color:#f87171;font-weight:700;">💀 Deaths: <span id="deathTxt">0</span></div>
+  </header>
+
+  <div class="quip" id="quipBox">Level 1: Just walk to the green flag. Totally normal. Nothing weird here.</div>
+  <canvas id="c" width="720" height="380"></canvas>
+
+  <div class="touch">
+    <button class="tbtn" id="bLeft">◀ Left</button>
+    <button class="tbtn" id="bRight">Right ▶</button>
+    <button class="tbtn" id="bJump" style="background:#f59e0b;color:#111827;border-color:#f59e0b;">▲ Jump</button>
+    <button class="tbtn" id="bReset" style="max-width:90px;">↻</button>
+  </div>
+  <button id="fakeWin">🎉 YOU WIN! Click for Level 6 →</button>
+
+  <script>
+  (() => {
+    const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+    const quipBox = document.getElementById('quipBox');
+    const lvlTxt = document.getElementById('lvlTxt');
+    const deathTxt = document.getElementById('deathTxt');
+    const fakeWin = document.getElementById('fakeWin');
+
+    const QUIPS = [
+      "Oh, you thought THAT floor was real? Cute.",
+      "Gravity sends its warmest regards.",
+      "Trust issues unlocked (+1).",
+      "So close! And yet so hilariously dead.",
+      "Have you tried NOT falling into obvious traps?",
+      "Skill issue? No, definitely the floor's fault.",
+    ];
+
+    let actx = null;
+    function sfx(freq, dur = 0.12, type = 'square', slide = 0) {
+      try {
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, actx.currentTime);
+        if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), actx.currentTime + dur);
+        g.gain.setValueAtTime(0.08, actx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+        o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    let level = 0, deaths = 0, shake = 0, particles = [], fakeDodges = 0;
+    const keys = { l: false, r: false, j: false };
+    let player, platforms, spikes, goal, ceilingY, inverted, flagMoved;
+
+    function loadLevel(idx) {
+      level = idx;
+      lvlTxt.textContent = `Level ${idx + 1}/5`;
+      fakeWin.style.display = 'none';
+      fakeDodges = 0;
+      inverted = false;
+      flagMoved = false;
+      ceilingY = -40;
+      player = { x: 46, y: 260, vx: 0, vy: 0, w: 24, h: 24, onGround: false, coyote: 0 };
+      spikes = [];
+
+      if (idx === 0) {
+        quipBox.textContent = "Level 1: Just walk to the green flag. Totally normal. Promise.";
+        platforms = [
+          { x: 0, y: 310, w: 240, h: 70 },
+          { x: 240, y: 310, w: 120, h: 70, trapDrop: true, dropped: false }, // drops when stepped near!
+          { x: 360, y: 310, w: 360, h: 70 },
+        ];
+        goal = { x: 520, y: 274, w: 26, h: 36, runAway: true }; // runs to 665 when you get close!
+      } else if (idx === 1) {
+        quipBox.textContent = "Level 2: Jump the gap. Definitely do NOT expect spikes to pop out.";
+        platforms = [
+          { x: 0, y: 310, w: 190, h: 70 },
+          { x: 250, y: 280, w: 140, h: 24 },
+          { x: 460, y: 310, w: 260, h: 70 },
+        ];
+        spikes = [
+          { x: 300, y: 280, w: 38, h: 16, hidden: true, triggerX: 255 }, // pops up mid-platform!
+          { x: 540, y: 310, w: 42, h: 16, hidden: true, triggerX: 500 },
+        ];
+        goal = { x: 650, y: 274, w: 26, h: 36 };
+      } else if (idx === 2) {
+        quipBox.textContent = "Level 3: Easy bridge! (Wait… why does Left feel weird?)";
+        platforms = [
+          { x: 0, y: 310, w: 210, h: 70 },
+          { x: 260, y: 285, w: 170, h: 24 },
+          { x: 490, y: 310, w: 230, h: 70 },
+        ];
+        spikes = [{ x: 330, y: 269, w: 28, h: 16, hidden: false }];
+        goal = { x: 650, y: 274, w: 26, h: 36 };
+      } else if (idx === 3) {
+        quipBox.textContent = "Level 4: The ceiling is falling AND the door is blocked. Think backwards.";
+        ceilingY = 0;
+        platforms = [
+          { x: 0, y: 310, w: 720, h: 70 },
+          { x: 580, y: 180, w: 26, h: 130 }, // solid wall blocking direct path!
+        ];
+        goal = { x: 645, y: 274, w: 26, h: 36 }; // walk OFF LEFT edge to wrap to right!
+      } else {
+        quipBox.textContent = "Level 5: The Final Boss. One tiny jump to victory.";
+        platforms = [
+          { x: 0, y: 310, w: 220, h: 70 },
+          { x: 290, y: 290, w: 120, h: 24, trapDrop: true, dropped: false },
+          { x: 480, y: 310, w: 240, h: 70 },
+        ];
+        goal = { x: 640, y: 274, w: 26, h: 36, fakeWinTrigger: true };
+      }
+    }
+
+    function burst(x, y, color, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 5;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, life: 30, color });
+      }
+    }
+
+    function die(msg) {
+      deaths++;
+      deathTxt.textContent = String(deaths);
+      shake = 12;
+      sfx(180, 0.25, 'sawtooth', -120);
+      burst(player.x + 12, player.y + 12, '#ef4444', 22);
+      quipBox.textContent = msg || QUIPS[deaths % QUIPS.length];
+      loadLevel(level);
+    }
+
+    function rectHit(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function update() {
+      // Level 3 sneaky control inversion past x > 220
+      if (level === 2 && player.x > 215 && !inverted) {
+        inverted = true;
+        quipBox.textContent = "😈 SURPRISE! Left & Right are now SWAPPED. Good luck!";
+        sfx(320, 0.16, 'triangle', 200);
+      }
+
+      const goL = inverted ? keys.r : keys.l;
+      const goR = inverted ? keys.l : keys.r;
+      if (goL) player.vx = -4.2;
+      else if (goR) player.vx = 4.2;
+      else player.vx *= 0.72;
+
+      if (player.onGround) player.coyote = 6;
+      else if (player.coyote > 0) player.coyote--;
+
+      if (keys.j && player.coyote > 0) {
+        player.vy = -9.6;
+        player.onGround = false;
+        player.coyote = 0;
+        sfx(420, 0.1, 'square', 180);
+      }
+
+      player.vy = Math.min(12, player.vy + 0.52);
+      player.x += player.vx;
+
+      // Level 4 secret wrap-around!
+      if (level === 3 && player.x < -18) {
+        player.x = cv.width - 30;
+        quipBox.textContent = "🧠 Big brain! You actually walked off the screen!";
+        sfx(680, 0.15, 'sine', 240);
+      } else {
+        player.x = Math.max(0, Math.min(cv.width - player.w, player.x));
+      }
+
+      // Horizontal wall collisions
+      for (const p of platforms) {
+        if (p.dropped) continue;
+        if (rectHit(player, p)) {
+          if (player.vx > 0) player.x = p.x - player.w;
+          else if (player.vx < 0) player.x = p.x + p.w;
+        }
+      }
+
+      player.y += player.vy;
+      player.onGround = false;
+      for (const p of platforms) {
+        if (p.trapDrop && !p.dropped && player.x + player.w > p.x + 26 && player.x < p.x + p.w) {
+          p.dropped = true;
+          sfx(150, 0.2, 'sawtooth', -80);
+          quipBox.textContent = "😈 Oops! Forgot to bolt that floor down!";
+        }
+        if (p.dropped) continue;
+        if (rectHit(player, p)) {
+          if (player.vy > 0) { player.y = p.y - player.h; player.vy = 0; player.onGround = true; }
+          else if (player.vy < 0) { player.y = p.y + p.h; player.vy = 0; }
+        }
+      }
+
+      // Level 1 runaway flag
+      if (goal.runAway && !flagMoved && player.x > 470) {
+        flagMoved = true;
+        goal.x = 668;
+        sfx(560, 0.15, 'triangle', 320);
+        quipBox.textContent = "🏃‍♂️ Nope! The flag has legs. Catch it!";
+      }
+
+      // Level 4 falling ceiling
+      if (level === 3) {
+        ceilingY += 0.36;
+        if (player.y < ceilingY + 24) return die("🥞 Flat as a pancake! Hint: try walking LEFT off the screen.");
+      }
+
+      // Spikes trigger & collision
+      for (const s of spikes) {
+        if (s.hidden && player.x + player.w > s.triggerX) {
+          s.hidden = false; s.y -= 16; sfx(260, 0.12, 'sawtooth', 120);
+          quipBox.textContent = "😈 Peek-a-boo spikes!";
+        }
+        if (!s.hidden && rectHit(player, s)) return die();
+      }
+
+      if (player.y > cv.height + 20) return die();
+
+      // Goal reached
+      if (rectHit(player, goal)) {
+        sfx(580, 0.2, 'sine', 340);
+        burst(goal.x + 12, goal.y + 12, '#10b981', 26);
+        if (goal.fakeWinTrigger) {
+          quipBox.textContent = "🎉 You beat all 5 levels! Click the green button to claim your trophy!";
+          fakeWin.style.display = 'block';
+          fakeWin.style.left = '50%'; fakeWin.style.top = '50%';
+          fakeWin.style.transform = 'translate(-50%,-50%)';
+          player.x = 46;
+        } else {
+          loadLevel(level + 1);
+        }
+      }
+
+      particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.2; pt.life--; });
+      particles = particles.filter(pt => pt.life > 0);
+      if (shake > 0) shake *= 0.82;
+    }
+
+    fakeWin.onmouseenter = fakeWin.onclick = () => {
+      if (fakeDodges < 3) {
+        fakeDodges++;
+        fakeWin.style.left = (20 + Math.random() * 60) + '%';
+        fakeWin.style.top = (25 + Math.random() * 50) + '%';
+        quipBox.textContent = ["😈 Too slow!", "😈 Almost had it!", "😈 Okay fine, one last click!"][fakeDodges - 1];
+        sfx(700, 0.08, 'square', 200);
+      } else {
+        fakeWin.style.display = 'none';
+        quipBox.textContent = `🏆 TRUE VICTORY! You survived all 5 troll levels in ${deaths} deaths! Restarting from Level 1...`;
+        setTimeout(() => loadLevel(0), 2600);
+      }
+    };
+
+    function draw() {
+      ctx.save();
+      if (shake > 0.5) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+
+      // Platforms
+      for (const p of platforms) {
+        if (p.dropped) continue;
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(p.x, p.y, p.w, 6);
+      }
+
+      // Falling ceiling
+      if (level === 3) {
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(0, 0, cv.width, ceilingY + 24);
+      }
+
+      // Spikes
+      for (const s of spikes) {
+        if (s.hidden) continue;
+        ctx.fillStyle = '#dc2626';
+        const cnt = Math.max(1, Math.floor(s.w / 14));
+        const sw = s.w / cnt;
+        for (let i = 0; i < cnt; i++) {
+          ctx.beginPath();
+          ctx.moveTo(s.x + i * sw, s.y + s.h);
+          ctx.lineTo(s.x + i * sw + sw / 2, s.y);
+          ctx.lineTo(s.x + (i + 1) * sw, s.y + s.h);
+          ctx.fill();
+        }
+      }
+
+      // Goal Flag
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(goal.x + 2, goal.y, 4, goal.h);
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.moveTo(goal.x + 6, goal.y);
+      ctx.lineTo(goal.x + 28, goal.y + 10);
+      ctx.lineTo(goal.x + 6, goal.y + 20);
+      ctx.fill();
+
+      // Player (cute cheeky square with eyes)
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(player.x, player.y, player.w, player.h);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(player.x + 5, player.y + 6, 4, 5);
+      ctx.fillRect(player.x + 15, player.y + 6, 4, 5);
+
+      // Particles
+      for (const pt of particles) {
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x, pt.y, 5, 5);
+      }
+      ctx.restore();
+    }
+
+    window.addEventListener('keydown', e => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = true;
+      if (e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyW') { keys.j = true; e.preventDefault(); }
+      if (e.code === 'KeyR') loadLevel(level);
+    });
+    window.addEventListener('keyup', e => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = false;
+      if (e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyW') keys.j = false;
+    });
+
+    const bindTouch = (id, key) => {
+      const el = document.getElementById(id);
+      el.onpointerdown = (e) => { e.preventDefault(); keys[key] = true; };
+      el.onpointerup = el.onpointerleave = () => { keys[key] = false; };
+    };
+    bindTouch('bLeft', 'l'); bindTouch('bRight', 'r'); bindTouch('bJump', 'j');
+    document.getElementById('bReset').onclick = () => loadLevel(level);
+
+    loadLevel(0);
+    (function loop() { update(); draw(); requestAnimationFrame(loop); })();
+  })();
+  </script>
+</body>
+</html>
